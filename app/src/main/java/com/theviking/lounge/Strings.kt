@@ -77,7 +77,7 @@ private val EN = mapOf(
 )
 
 private val AR_X = mapOf(
-    "byMinutes" to "بعدد الدقائق", "byStart" to "بوقت البدء", "hourF" to "الساعة (0-23)", "minuteF" to "الدقيقة (0-59)",
+    "byMinutes" to "بعدد الدقائق", "byStart" to "بوقت البدء", "hourF" to "الساعة (1-12)", "am" to "ص (صباحاً)", "pm" to "م (مساءً)", "minuteF" to "الدقيقة (0-59)",
     "elapsedIs" to "الوقت المنقضي", "badTime" to "قيمة غير صالحة",
     "startYesterdayHint" to "إن كان وقت البدء بعد الوقت الحالي يُعتبر البدء بالأمس.",
     "batteryOpt" to "السماح بالعمل في الخلفية", "batteryOk" to "مسموح ✓",
@@ -99,7 +99,7 @@ private val AR_X = mapOf(
 )
 
 private val EN_X = mapOf(
-    "byMinutes" to "By minutes", "byStart" to "By start time", "hourF" to "Hour (0-23)", "minuteF" to "Minute (0-59)",
+    "byMinutes" to "By minutes", "byStart" to "By start time", "hourF" to "Hour (1-12)", "am" to "AM", "pm" to "PM", "minuteF" to "Minute (0-59)",
     "elapsedIs" to "Elapsed", "badTime" to "Invalid value",
     "startYesterdayHint" to "If the start time is later than now, it is taken as yesterday.",
     "batteryOpt" to "Allow background running", "batteryOk" to "Allowed ✓",

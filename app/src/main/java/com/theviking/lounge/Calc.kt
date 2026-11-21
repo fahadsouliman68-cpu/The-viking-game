@@ -114,6 +114,19 @@ fun clockParts(ts: Long, tz: TimeZone = TimeZone.getDefault()): Pair<Int, Int> {
     return cal.get(Calendar.HOUR_OF_DAY) to cal.get(Calendar.MINUTE)
 }
 
+/** يحوّل ساعة بنظام 12 (1-12) + مساءً/صباحاً إلى نظام 24. null إن كانت الساعة خارج 1..12. */
+fun to24(hour12: Int, pm: Boolean): Int? = if (hour12 !in 1..12) null else hour12 % 12 + (if (pm) 12 else 0)
+
+/** يحوّل ساعة بنظام 24 إلى (ساعة 1-12، مساءً؟). */
+fun to12(hour24: Int): Pair<Int, Boolean> = (if (hour24 % 12 == 0) 12 else hour24 % 12) to (hour24 >= 12)
+
+/** عرض الوقت بنظام 12 ساعة: 08:05 م / 08:05 PM. */
+fun fmtClock12(hour24: Int, minute: Int, lang: String): String {
+    val (h, pm) = to12(hour24)
+    val suffix = if (lang == "en") (if (pm) "PM" else "AM") else (if (pm) "م" else "ص")
+    return String.format(Locale.US, "%02d:%02d %s", h, minute, suffix)
+}
+
 fun money(n: Long, cur: String): String = String.format(Locale.US, "%,d", n) + " " + cur
 fun clock(ms: Long): String {
     val s = max(ms, 0L) / 1000

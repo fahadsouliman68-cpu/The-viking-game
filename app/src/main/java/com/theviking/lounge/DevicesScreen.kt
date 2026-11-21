@@ -225,17 +225,30 @@ fun AdjustDialog(vm: AppViewModel, id: String, onDone: () -> Unit) {
         return
     }
     val now = vm.now
+    val lang = vm.st.lang
     val startNow = clockParts(now - runMs(s, now))
+    val start12 = to12(startNow.first)
     var byClock by remember { mutableStateOf(false) }
     var mins by remember { mutableStateOf((runMs(s, now) / 60000).toString()) }
-    var hh by remember { mutableStateOf(startNow.first.toString().padStart(2, '0')) }
+    var hh by remember { mutableStateOf(start12.first.toString()) }          // 1..12
     var mm by remember { mutableStateOf(startNow.second.toString().padStart(2, '0')) }
+    var pm by remember { mutableStateOf(start12.second) }
+
+    // ساعة البدء بنظام 24 (للحساب)، أو null إن كانت المدخلات غير صالحة
+    val hour24: Int? = if (hh.isBlank()) null else to24(hh.num().toInt(), pm)
+    val minute: Int? = if (mm.isBlank()) null else mm.num().toInt().takeIf { it in 0..59 }
 
     // المدة المطلوبة بالميلي ثانية، أو null إن كانت المدخلات غير صالحة
     val target: Long? = if (byClock) {
-        if (hh.isBlank() || mm.isBlank()) null else elapsedSinceClock(hh.num().toInt(), mm.num().toInt(), now)
+        if (hour24 == null || minute == null) null else elapsedSinceClock(hour24, minute, now)
     } else {
         mins.num().takeIf { mins.isNotBlank() && it <= MAX_ADJUST_MINUTES }?.times(60000L)
+    }
+
+    fun setClock(h24: Int, m: Int) {
+        val p = to12(h24)
+        hh = p.first.toString(); pm = p.second
+        mm = m.toString().padStart(2, '0')
     }
 
     AlertDialog(
@@ -252,8 +265,7 @@ fun AdjustDialog(vm: AppViewModel, id: String, onDone: () -> Unit) {
                         if (!byClock) {
                             val m = mins.num().coerceAtMost(MAX_ADJUST_MINUTES)
                             val p = clockParts(now - m * 60000L)
-                            hh = p.first.toString().padStart(2, '0')
-                            mm = p.second.toString().padStart(2, '0')
+                            setClock(p.first, p.second)
                         }
                         byClock = true
                     }, Modifier.weight(1f), if (byClock) Blue else SurfV)
@@ -267,7 +279,10 @@ fun AdjustDialog(vm: AppViewModel, id: String, onDone: () -> Unit) {
                                 Modifier.weight(1f), SurfV)
                         }
                     }
-                    if (target != null) Text("${t("startedAt")}: ${fmtTime(now - target)}", color = Mut)
+                    if (target != null) {
+                        val p = clockParts(now - target)
+                        Text("${t("startedAt")}: ${fmtClock12(p.first, p.second, lang)}", color = Mut)
+                    }
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         NumField(t("hourF"), hh, { hh = it.take(2) }, Modifier.weight(1f))
@@ -275,12 +290,19 @@ fun AdjustDialog(vm: AppViewModel, id: String, onDone: () -> Unit) {
                         NumField(t("minuteF"), mm, { mm = it.take(2) }, Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Btn(t("am"), { pm = false }, Modifier.weight(1f), if (!pm) Blue else SurfV)
+                        Btn(t("pm"), { pm = true }, Modifier.weight(1f), if (pm) Blue else SurfV)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(-30, -15, 15, 30).forEach { dlt ->
                             Btn((if (dlt > 0) "+" else "") + dlt, {
                                 // نقل وقت البدء بمقدار الدقائق، مع الالتفاف عبر منتصف الليل
-                                val total = ((hh.num() * 60 + mm.num() + dlt) % 1440 + 1440) % 1440
-                                hh = (total / 60).toString().padStart(2, '0')
-                                mm = (total % 60).toString().padStart(2, '0')
+                                val h = hour24
+                                val m = minute
+                                if (h != null && m != null) {
+                                    val total = ((h * 60 + m + dlt) % 1440 + 1440) % 1440
+                                    setClock(total / 60, total % 60)
+                                }
                             }, Modifier.weight(1f), SurfV)
                         }
                     }

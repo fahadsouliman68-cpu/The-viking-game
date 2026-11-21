@@ -133,4 +133,32 @@ class CalcTest {
     @Test fun invalidPackRejected() {
         assertNotNull(stateProblems(defaultState().copy(packs = listOf(Pack("p", "p", 3, 10, 100)))))
     }
+
+    // ---------- نظام 12 ساعة ----------
+    @Test fun to24Conversions() {
+        assertEquals(0, to24(12, false))   // 12 ص = منتصف الليل
+        assertEquals(12, to24(12, true))   // 12 م = الظهر
+        assertEquals(1, to24(1, false))
+        assertEquals(13, to24(1, true))
+        assertEquals(23, to24(11, true))
+        assertNull(to24(0, false))
+        assertNull(to24(13, true))
+    }
+
+    @Test fun to12Conversions() {
+        assertEquals(12 to false, to12(0))
+        assertEquals(12 to true, to12(12))
+        assertEquals(8 to true, to12(20))
+        assertEquals(11 to false, to12(11))
+    }
+
+    @Test fun to12And24AreInverse() {
+        for (h in 0..23) { val (h12, pm) = to12(h); assertEquals(h, to24(h12, pm)) }
+    }
+
+    @Test fun clock12Formatting() {
+        assertEquals("08:05 م", fmtClock12(20, 5, "ar"))
+        assertEquals("12:00 ص", fmtClock12(0, 0, "ar"))
+        assertEquals("12:30 PM", fmtClock12(12, 30, "en"))
+    }
 }

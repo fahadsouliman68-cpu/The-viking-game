@@ -33,3 +33,46 @@ jobs:
         with:
           name: TheViking-apks
           path: app/build/outputs/apk/**/*.apk
+
+  # يعمل يدوياً فقط: يشغّل التطبيق على محاكي حقيقي ويعرض أي انهيار من سجل النظام
+  emulator:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Instrumented tests on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb logcat -c
+            gradle connectedDebugAndroidTest --no-daemon || echo "TESTS_FAILED=1"
+            adb logcat -d > logcat.txt
+      - name: Show crashes
+        if: always()
+        run: |
+          echo "=== FATAL / AndroidRuntime ==="
+          grep -n -A25 "FATAL EXCEPTION" logcat.txt | head -150 || true
+          echo "=== com.theviking / VikingAlarm / VikingStore ==="
+          grep -n "theviking\|VikingAlarm\|VikingStore\|ForegroundService" logcat.txt | head -100 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-logs
+          path: |
+            logcat.txt
+            app/build/reports/androidTests/**
