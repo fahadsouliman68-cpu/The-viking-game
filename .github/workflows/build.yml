@@ -19,8 +19,10 @@ jobs:
       - name: Unit tests
         run: gradle testDebugUnitTest --no-daemon
       - name: Decode release keystore
-        if: ${{ secrets.VIKING_KEYSTORE_B64 != '' }}
-        run: echo "${{ secrets.VIKING_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/release.jks" && echo "VIKING_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+        env:
+          KS_B64: ${{ secrets.VIKING_KEYSTORE_B64 }}
+        if: ${{ env.KS_B64 != '' }}
+        run: echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks" && echo "VIKING_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
       - name: Build APKs
         env:
           VIKING_KS_PASS: ${{ secrets.VIKING_KS_PASS }}

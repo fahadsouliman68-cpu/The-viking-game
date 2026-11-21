@@ -1,7 +1,11 @@
 package com.theviking.lounge
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
+import java.util.Calendar
+import java.util.TimeZone
 
 /** اختبارات منطق الحساب: الوقت والتقريب والباقات والتعديل والمخزون. */
 class CalcTest {
@@ -24,9 +28,9 @@ class CalcTest {
     @Test fun pauseAndResumeAtSameRateDoNotAccumulateRounding() {
         // ساعة مقسّمة إلى ثلاثة أجزاء بمعدل واحد يجب أن تُحسب كساعة كاملة بالضبط
         val s = Session(listOf(
-            Seg(2, 7000, 0L, 1_000_000L),
-            Seg(2, 7000, 2_000_000L, 2_500_000L),
-            Seg(2, 7000, 3_000_000L, 3_600_000L),
+            Seg(2, 7000, 0L, 1_000_000L),          // 1,000,000
+            Seg(2, 7000, 2_000_000L, 3_500_000L),  // 1,500,000
+            Seg(2, 7000, 4_000_000L, 5_100_000L),  // 1,100,000 ← المجموع ساعة كاملة
         ))
         assertEquals(7000L, timeLines(s, 0L, cfg).sumOf { it.amount })
     }
@@ -70,5 +74,63 @@ class CalcTest {
     @Test fun stockNeverGoesNegative() {
         val menu = listOf(MenuItem("tea", "شاي", stock = 1))
         assertEquals(0, applyStock(menu, emptyList(), listOf(ItemLine("tea", "شاي", 3, 100)))[0].stock)
+    }
+
+    // ---------- تعديل الوقت بوقت البدء ----------
+    private val utc = TimeZone.getTimeZone("UTC")
+    private fun at(h: Int, m: Int, sec: Int = 0): Long = Calendar.getInstance(utc).apply {
+        clear(); set(2026, Calendar.NOVEMBER, 21, h, m, sec)
+    }.timeInMillis
+
+    @Test fun clockStartEarlierTodayGivesElapsed() {
+        // الآن 22:30، البدء 20:00 ← ساعتان ونصف
+        assertEquals(150 * 60_000L, elapsedSinceClock(20, 0, at(22, 30), utc))
+    }
+
+    @Test fun clockStartLaterThanNowIsYesterday() {
+        // الآن 00:30، البدء 23:00 ← ساعة ونصف (جلسة عبرت منتصف الليل)
+        assertEquals(90 * 60_000L, elapsedSinceClock(23, 0, at(0, 30), utc))
+    }
+
+    @Test fun clockStartEqualToNowMinuteIsAtMostAMinute() {
+        val e = elapsedSinceClock(22, 30, at(22, 30, 40), utc)!!
+        assertEquals(40_000L, e)
+    }
+
+    @Test fun clockRejectsOutOfRange() {
+        assertNull(elapsedSinceClock(24, 0, at(12, 0), utc))
+        assertNull(elapsedSinceClock(12, 60, at(12, 0), utc))
+        assertNull(elapsedSinceClock(-1, 0, at(12, 0), utc))
+    }
+
+    @Test fun clockPartsRoundTrip() {
+        assertEquals(20 to 5, clockParts(at(20, 5), utc))
+    }
+
+    // ---------- التحقق من الحالة ----------
+    @Test fun defaultStateIsValid() { assertNull(stateProblems(defaultState())) }
+
+    @Test fun duplicateDeviceIdsRejected() {
+        val d = Device("a", "A")
+        assertNotNull(stateProblems(defaultState().copy(devices = listOf(d, d))))
+    }
+
+    @Test fun negativeValuesRejected() {
+        val base = defaultState()
+        assertNotNull(stateProblems(base.copy(menu = listOf(MenuItem("x", "x", price = -1)))))
+        assertNotNull(stateProblems(base.copy(menu = listOf(MenuItem("x", "x", stock = -2)))))
+        assertNotNull(stateProblems(base.copy(cfg = base.cfg.copy(roundStep = 0))))
+        assertNotNull(stateProblems(base.copy(expenses = listOf(Expense("e", 0, 1, "t", -5)))))
+    }
+
+    @Test fun invalidSessionRejected() {
+        val bad = Device("a", "A", session = Session(segs = emptyList()))
+        assertNotNull(stateProblems(defaultState().copy(devices = listOf(bad))))
+        val ok = Device("a", "A", session = Session(listOf(Seg(2, 7000, 0L))))
+        assertNull(stateProblems(defaultState().copy(devices = listOf(ok))))
+    }
+
+    @Test fun invalidPackRejected() {
+        assertNotNull(stateProblems(defaultState().copy(packs = listOf(Pack("p", "p", 3, 10, 100)))))
     }
 }

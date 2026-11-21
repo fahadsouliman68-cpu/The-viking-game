@@ -21,13 +21,17 @@ class Store(private val ctx: Context) {
     var loadStatus = LoadStatus.OK
         private set
 
+    /** يشفّر قبل الكتابة؛ إن تعذّر Keystore على جهاز ما يُحفظ نصاً بدل فقدان البيانات، ويُسجَّل الخطأ. */
+    private fun seal(text: String): String =
+        runCatching { Crypto.seal(text) }.onFailure { Log.e(TAG, "encryption unavailable, saving plain", it) }.getOrDefault(text)
+
     fun encode(s: AppState): String = json.encodeToString(AppState.serializer(), s)
     fun decode(t: String): AppState = json.decodeFromString(AppState.serializer(), t)
 
     fun load(): AppState {
         if (!file.exists()) return defaultState()
         return try {
-            val s = decode(file.readText())
+            val s = decode(Crypto.open(file.readText()))
             problems(s)?.let { error(it) }
             s
         } catch (e: Exception) {
@@ -49,7 +53,7 @@ class Store(private val ctx: Context) {
         val tmp = File(ctx.filesDir, "state.json.tmp")
         try {
             FileOutputStream(tmp).use { out ->
-                out.write(encode(s).toByteArray(Charsets.UTF_8))
+                out.write(seal(encode(s)).toByteArray(Charsets.UTF_8))
                 out.fd.sync()
             }
             if (!tmp.renameTo(file)) tmp.copyTo(file, overwrite = true)
@@ -64,14 +68,14 @@ class Store(private val ctx: Context) {
         runCatching {
             backups.mkdirs()
             val name = SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.US).format(Date())
-            File(backups, "backup_$name.json").writeText(encode(s))
+            File(backups, "backup_$name.json").writeText(seal(encode(s)))
             backups.listFiles()?.sortedBy { it.name }?.dropLast(15)?.forEach { it.delete() }
         }.onFailure { Log.e(TAG, "auto backup failed", it) }
     }
 
     private fun latestBackup(): AppState? = runCatching {
         backups.listFiles()?.sortedBy { it.name }?.asReversed()?.firstNotNullOfOrNull { f ->
-            runCatching { decode(f.readText()).takeIf { problems(it) == null } }.getOrNull()
+            runCatching { decode(Crypto.open(f.readText())).takeIf { problems(it) == null } }.getOrNull()
         }
     }.getOrNull()
 
@@ -88,27 +92,7 @@ class Store(private val ctx: Context) {
         return s
     }
 
-    /**
-     * يتحقق من منطقية البيانات: أسعار سالبة، مخزون سالب، معرّفات مكررة، باقات بنوع غير صالح...
-     * يعيد وصف أول مشكلة، أو null إن كانت الحالة سليمة.
-     */
-    fun problems(s: AppState): String? {
-        if (s.devices.map { it.id }.size != s.devices.map { it.id }.toSet().size) return "devices: duplicate id"
-        if (s.menu.map { it.id }.size != s.menu.map { it.id }.toSet().size) return "menu: duplicate id"
-        if (s.devices.any { it.name.isBlank() }) return "devices: blank name"
-        if (s.devices.any { (it.rate2 ?: 0) < 0 || (it.rate4 ?: 0) < 0 }) return "devices: negative rate"
-        if (s.menu.any { it.price < 0 || (it.stock ?: 0) < 0 }) return "menu: negative price or stock"
-        if (s.packs.any { it.mode !in listOf(2, 4) || it.minutes < 0 || it.price < 0 }) return "packs: invalid"
-        if (s.cfg.rate2 < 0 || s.cfg.rate4 < 0 || s.cfg.roundStep < 1 || s.cfg.minMinutes < 0) return "cfg: invalid"
-        if (s.shift < 1) return "shift: invalid"
-        s.log.forEach { r ->
-            if (r.discount < 0) return "log: negative discount"
-            if (r.times.any { it.amount < 0 || it.minutes < 0 }) return "log: negative time"
-            if (r.items.any { it.qty < 0 || it.price < 0 }) return "log: negative item"
-        }
-        if (s.expenses.any { it.amount < 0 }) return "expenses: negative amount"
-        return null
-    }
+    fun problems(s: AppState): String? = stateProblems(s)
 
     fun csv(s: AppState): String {
         fun q(x: String) = "\"" + x.replace("\"", "\"\"") + "\""

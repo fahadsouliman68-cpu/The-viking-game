@@ -224,22 +224,75 @@ fun AdjustDialog(vm: AppViewModel, id: String, onDone: () -> Unit) {
         LaunchedEffect(Unit) { onDone() }
         return
     }
-    var mins by remember { mutableStateOf((runMs(s, System.currentTimeMillis()) / 60000).toString()) }
+    val now = vm.now
+    val startNow = clockParts(now - runMs(s, now))
+    var byClock by remember { mutableStateOf(false) }
+    var mins by remember { mutableStateOf((runMs(s, now) / 60000).toString()) }
+    var hh by remember { mutableStateOf(startNow.first.toString().padStart(2, '0')) }
+    var mm by remember { mutableStateOf(startNow.second.toString().padStart(2, '0')) }
+
+    // المدة المطلوبة بالميلي ثانية، أو null إن كانت المدخلات غير صالحة
+    val target: Long? = if (byClock) {
+        if (hh.isBlank() || mm.isBlank()) null else elapsedSinceClock(hh.num().toInt(), mm.num().toInt(), now)
+    } else {
+        mins.num().takeIf { mins.isNotBlank() && it <= MAX_ADJUST_MINUTES }?.times(60000L)
+    }
+
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text("${t("adjust")} — ${vm.st.devices.first { it.id == id }.name}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                NumField(t("elapsed"), mins, { mins = it }, Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(-10, -5, 5, 10).forEach { dlt ->
-                        Btn((if (dlt > 0) "+" else "") + dlt, { mins = (mins.num() + dlt).coerceAtLeast(0L).toString() }, Modifier.weight(1f), SurfV)
-                    }
+                    Btn(t("byMinutes"), {
+                        if (byClock && target != null) mins = (target / 60000).toString()
+                        byClock = false
+                    }, Modifier.weight(1f), if (!byClock) Blue else SurfV)
+                    Btn(t("byStart"), {
+                        if (!byClock) {
+                            val m = mins.num().coerceAtMost(MAX_ADJUST_MINUTES)
+                            val p = clockParts(now - m * 60000L)
+                            hh = p.first.toString().padStart(2, '0')
+                            mm = p.second.toString().padStart(2, '0')
+                        }
+                        byClock = true
+                    }, Modifier.weight(1f), if (byClock) Blue else SurfV)
                 }
-                Text("${t("startedAt")}: ${fmtTime(System.currentTimeMillis() - mins.num() * 60000)}", color = Mut)
+                if (!byClock) {
+                    NumField(t("elapsed"), mins, { mins = it.take(5) }, Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(-10, -5, 5, 10).forEach { dlt ->
+                            Btn((if (dlt > 0) "+" else "") + dlt,
+                                { mins = (mins.num() + dlt).coerceIn(0L, MAX_ADJUST_MINUTES).toString() },
+                                Modifier.weight(1f), SurfV)
+                        }
+                    }
+                    if (target != null) Text("${t("startedAt")}: ${fmtTime(now - target)}", color = Mut)
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        NumField(t("hourF"), hh, { hh = it.take(2) }, Modifier.weight(1f))
+                        Text(":", fontSize = 24.sp)
+                        NumField(t("minuteF"), mm, { mm = it.take(2) }, Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(-30, -15, 15, 30).forEach { dlt ->
+                            Btn((if (dlt > 0) "+" else "") + dlt, {
+                                // نقل وقت البدء بمقدار الدقائق، مع الالتفاف عبر منتصف الليل
+                                val total = ((hh.num() * 60 + mm.num() + dlt) % 1440 + 1440) % 1440
+                                hh = (total / 60).toString().padStart(2, '0')
+                                mm = (total % 60).toString().padStart(2, '0')
+                            }, Modifier.weight(1f), SurfV)
+                        }
+                    }
+                    if (target != null) Text("${t("elapsedIs")}: ${clock(target)}", color = Mut)
+                    Text(t("startYesterdayHint"), color = Mut, fontSize = 12.sp)
+                }
+                if (target == null) Text(t("badTime"), color = Bad)
             }
         },
-        confirmButton = { Btn(t("apply"), { vm.adjust(id, mins.num() * 60000L); onDone() }, color = Ok) },
+        confirmButton = {
+            Btn(t("apply"), { if (target != null) { vm.adjust(id, target); onDone() } }, color = Ok, enabled = target != null)
+        },
         dismissButton = { TextButton(onClick = onDone) { Text(t("cancel")) } },
     )
 }

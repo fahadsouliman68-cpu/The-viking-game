@@ -3,6 +3,8 @@ package com.theviking.lounge
 import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.content.IntentCompat
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -57,6 +59,12 @@ fun SettingsScreen(vm: AppViewModel) {
     val pickSound = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val picked = res.data?.let { IntentCompat.getParcelableExtra(it, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java) }
         if (res.resultCode == android.app.Activity.RESULT_OK) vm.setAlarmSound(picked?.toString() ?: "")
+    }
+
+    val pm = remember { appCtx.getSystemService(PowerManager::class.java) }
+    var ignoringBattery by remember { mutableStateOf(pm.isIgnoringBatteryOptimizations(appCtx.packageName)) }
+    val batteryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        ignoringBattery = pm.isIgnoringBatteryOptimizations(appCtx.packageName)
     }
 
     val exp = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u ->
@@ -121,6 +129,18 @@ fun SettingsScreen(vm: AppViewModel) {
                         }
                     }
                     Text(t("alarmNote"), color = Mut, fontSize = 12.sp)
+                    if (ignoringBattery) {
+                        Text(t("batteryOpt") + ": " + t("batteryOk"), color = Ok, fontSize = 13.sp)
+                    } else {
+                        Btn(t("batteryOpt"), {
+                            val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                                .setData(Uri.parse("package:" + appCtx.packageName))
+                            runCatching { batteryLauncher.launch(i) }.onFailure {
+                                runCatching { batteryLauncher.launch(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                            }
+                        }, Modifier.fillMaxWidth(), Gold)
+                        Text(t("batteryNote"), color = Mut, fontSize = 12.sp)
+                    }
                 }
             }
         }

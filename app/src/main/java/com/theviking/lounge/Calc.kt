@@ -1,8 +1,10 @@
 package com.theviking.lounge
 
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.max
 
 const val HOUR_MS = 3_600_000.0
@@ -83,6 +85,33 @@ fun setElapsed(s: Session, target: Long, now: Long): Session {
     val moved = s.copy(segs = segs)
     val cd = s.cd
     return if (cd != null) moved.copy(cd = cd.copy(done = runMs(moved, now) >= cd.allotMs)) else moved
+}
+
+/** أقصى مدة يمكن ضبطها يدوياً: 7 أيام (بالدقائق)، لمنع الأرقام الخاطئة الضخمة. */
+const val MAX_ADJUST_MINUTES = 7 * 24 * 60L
+
+/**
+ * يحوّل وقت بدء (ساعة:دقيقة بتوقيت الجهاز) إلى مدة منقضية بالميلي ثانية.
+ * إذا كان الوقت المُدخل بعد اللحظة الحالية فيُعتبر البدء بالأمس (جلسة تعدّت منتصف الليل).
+ * يعيد null إن كانت الساعة أو الدقيقة خارج المدى.
+ */
+fun elapsedSinceClock(hour: Int, minute: Int, now: Long, tz: TimeZone = TimeZone.getDefault()): Long? {
+    if (hour !in 0..23 || minute !in 0..59) return null
+    val cal = Calendar.getInstance(tz)
+    cal.timeInMillis = now
+    cal.set(Calendar.HOUR_OF_DAY, hour)
+    cal.set(Calendar.MINUTE, minute)
+    cal.set(Calendar.SECOND, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    if (cal.timeInMillis > now) cal.add(Calendar.DAY_OF_YEAR, -1)
+    return now - cal.timeInMillis
+}
+
+/** ساعة ودقيقة (بتوقيت الجهاز) للحظة معيّنة. */
+fun clockParts(ts: Long, tz: TimeZone = TimeZone.getDefault()): Pair<Int, Int> {
+    val cal = Calendar.getInstance(tz)
+    cal.timeInMillis = ts
+    return cal.get(Calendar.HOUR_OF_DAY) to cal.get(Calendar.MINUTE)
 }
 
 fun money(n: Long, cur: String): String = String.format(Locale.US, "%,d", n) + " " + cur

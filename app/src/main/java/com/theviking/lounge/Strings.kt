@@ -77,6 +77,11 @@ private val EN = mapOf(
 )
 
 private val AR_X = mapOf(
+    "byMinutes" to "بعدد الدقائق", "byStart" to "بوقت البدء", "hourF" to "الساعة (0-23)", "minuteF" to "الدقيقة (0-59)",
+    "elapsedIs" to "الوقت المنقضي", "badTime" to "قيمة غير صالحة",
+    "startYesterdayHint" to "إن كان وقت البدء بعد الوقت الحالي يُعتبر البدء بالأمس.",
+    "batteryOpt" to "السماح بالعمل في الخلفية", "batteryOk" to "مسموح ✓",
+    "batteryNote" to "في بعض الهواتف (شاومي، هواوي...) يوقف النظام المنبّه لتوفير البطارية. اسمح للتطبيق بتجاهل توفير البطارية.",
     "ok" to "حسناً", "recoveredTitle" to "تمت استعادة نسخة احتياطية",
     "recoveredMsg" to "تعذّر قراءة الملف الأساسي للبيانات، فاستُرجعت آخر نسخة احتياطية. قد تكون بعض العمليات الأخيرة غير موجودة. الملف التالف محفوظ في الجهاز.",
     "resetTitle" to "تعذّر تحميل البيانات",
@@ -94,6 +99,11 @@ private val AR_X = mapOf(
 )
 
 private val EN_X = mapOf(
+    "byMinutes" to "By minutes", "byStart" to "By start time", "hourF" to "Hour (0-23)", "minuteF" to "Minute (0-59)",
+    "elapsedIs" to "Elapsed", "badTime" to "Invalid value",
+    "startYesterdayHint" to "If the start time is later than now, it is taken as yesterday.",
+    "batteryOpt" to "Allow background running", "batteryOk" to "Allowed ✓",
+    "batteryNote" to "Some phones (Xiaomi, Huawei...) stop alarms to save battery. Allow the app to ignore battery optimization.",
     "ok" to "OK", "recoveredTitle" to "Backup restored",
     "recoveredMsg" to "The main data file could not be read, so the latest backup was restored. Some recent operations may be missing. The damaged file was kept on the device.",
     "resetTitle" to "Could not load data",

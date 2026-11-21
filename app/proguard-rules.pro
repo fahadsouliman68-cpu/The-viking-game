@@ -1,4 +1,4 @@
-# قواعد كاملة لتسلسل kotlinx.serialization تحت R8 (حالة التطبيق تُحفظ كـ JSON).
+# قواعد تسلسل kotlinx.serialization تحت R8 (حالة التطبيق تُحفظ كـ JSON).
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.AnnotationsKt
 -keepclassmembers class kotlinx.serialization.json.** { *** Companion; }
@@ -6,5 +6,5 @@
 -keep,includedescriptorclasses class com.theviking.lounge.**$$serializer { *; }
 -keepclassmembers class com.theviking.lounge.** { *** Companion; }
 -keepclasseswithmembers class com.theviking.lounge.** { kotlinx.serialization.KSerializer serializer(...); }
-# نماذج البيانات تُقرأ بالأسماء من ملفات النسخ الاحتياطي
--keep class com.theviking.lounge.** { *; }
+# الحقول تُقرأ بأسمائها من ملفات النسخ الاحتياطي، فنُبقي أعضاء النماذج المسلسلة فقط (لا كل الكود)
+-keepclassmembers @kotlinx.serialization.Serializable class com.theviking.lounge.** { *; }

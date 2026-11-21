@@ -30,6 +30,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         Alarms.ensureChannels(ctx)
+        // بعد استرجاع نسخة أو إعادة ضبط نكتب حالة سليمة فوراً، فلا يتكرر التنبيه في كل فتح
+        if (store.loadStatus != LoadStatus.OK) io.execute { store.save(st) }
         Pal.cur = paletteOf(st.cfg)
         st.devices.forEach { syncAlarm(it.id) }
         viewModelScope.launch {
