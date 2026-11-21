@@ -40,7 +40,7 @@ private val AR = mapOf(
     "backup" to "النسخ الاحتياطي", "exportJson" to "تصدير نسخة احتياطية", "importJson" to "استيراد نسخة", "lastExport" to "آخر تصدير",
     "never" to "لم يتم", "backupWarn" to "لم تأخذ نسخة احتياطية منذ أكثر من يوم. احفظ نسخة الآن.", "importOk" to "تم الاستيراد",
     "importFail" to "ملف غير صالح", "newItem" to "جديد", "add" to "إضافة", "stopQ" to "حساب الجهاز",
-    "sec" to "تنبيه الوقت يعمل حتى عند إغلاق الشاشة بشرط السماح بالإشعارات والمنبّهات.",
+    "sec" to "تنبيه الوقت يعمل حتى عند إغلاق التطبيق أو الشاشة، بشرط السماح بالإشعارات.",
 )
 
 private val EN = mapOf(
@@ -73,10 +73,17 @@ private val EN = mapOf(
     "backup" to "Backup", "exportJson" to "Export backup", "importJson" to "Import backup", "lastExport" to "Last export",
     "never" to "never", "backupWarn" to "No backup for over a day. Save a copy now.", "importOk" to "Imported",
     "importFail" to "Invalid file", "newItem" to "New", "add" to "Add", "stopQ" to "Bill device",
-    "sec" to "Timer alerts work with the screen off if notifications and alarms are allowed.",
+    "sec" to "Timer alerts work even when the app is closed or the screen is off, if notifications are allowed.",
 )
 
 private val AR_X = mapOf(
+    "ok" to "حسناً", "recoveredTitle" to "تمت استعادة نسخة احتياطية",
+    "recoveredMsg" to "تعذّر قراءة الملف الأساسي للبيانات، فاستُرجعت آخر نسخة احتياطية. قد تكون بعض العمليات الأخيرة غير موجودة. الملف التالف محفوظ في الجهاز.",
+    "resetTitle" to "تعذّر تحميل البيانات",
+    "resetMsg" to "تعذّر قراءة الملف الأساسي ولا توجد نسخة احتياطية صالحة، فبدأ التطبيق بحالة فارغة. الملف التالف محفوظ في الجهاز، ويمكنك استيراد نسخة سابقة من الإعدادات.",
+    "confirmImport" to "استيراد نسخة احتياطية؟",
+    "confirmImportMsg" to "سيتم استبدال كل البيانات الحالية بمحتوى الملف. تم حفظ نسخة تلقائية من البيانات الحالية قبل الاستبدال.",
+    "exportFail" to "تعذّر الحفظ، حاول مرة أخرى.",
     "alarmSettings" to "المنبّه", "alarmSound" to "صوت المنبّه", "pickSound" to "اختيار الصوت",
     "defaultSound" to "الصوت الأساسي للنظام", "customSound" to "صوت مخصص", "resetSound" to "استعادة الصوت الأساسي",
     "alarmNote" to "يعمل بتدفق المنبّه: يرنّ حتى والهاتف صامت أو على الاهتزاز، ولا يتأثر بصوت الوسائط.",
@@ -87,6 +94,13 @@ private val AR_X = mapOf(
 )
 
 private val EN_X = mapOf(
+    "ok" to "OK", "recoveredTitle" to "Backup restored",
+    "recoveredMsg" to "The main data file could not be read, so the latest backup was restored. Some recent operations may be missing. The damaged file was kept on the device.",
+    "resetTitle" to "Could not load data",
+    "resetMsg" to "The main data file could not be read and no valid backup exists, so the app started empty. The damaged file was kept on the device; you can import an earlier backup from Settings.",
+    "confirmImport" to "Import backup?",
+    "confirmImportMsg" to "All current data will be replaced by the file's contents. An automatic copy of current data is saved first.",
+    "exportFail" to "Save failed, please try again.",
     "alarmSettings" to "Alarm", "alarmSound" to "Alarm sound", "pickSound" to "Choose sound",
     "defaultSound" to "System default alarm", "customSound" to "Custom sound", "resetSound" to "Reset to default",
     "alarmNote" to "Plays on the alarm stream: rings even when the phone is silent or on vibrate, and ignores media volume.",

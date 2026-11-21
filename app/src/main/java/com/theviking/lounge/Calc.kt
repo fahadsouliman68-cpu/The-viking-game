@@ -95,11 +95,10 @@ fun fmtTime(ts: Long): String = SimpleDateFormat("HH:mm", Locale.US).format(Date
 fun modeName(lang: String, m: Int): String = tr(lang, if (m == 2) "p2" else "p4")
 
 fun receiptText(r: Rec, st: AppState, lang: String): String {
-    val ar = lang != "en"
     val cur = st.cfg.currency
     val sb = StringBuilder("THE VIKING\n${fmtDate(r.ts)} ${fmtTime(r.ts)}\n")
-    if (r.device.isNotBlank()) sb.append(if (ar) "الجهاز: " else "Device: ").append(r.device).append('\n')
-    r.times.forEach { sb.append("${modeName(lang, it.mode)} ${it.minutes} ${if (ar) "د" else "min"}: ${money(it.amount, cur)}\n") }
+    if (r.device.isNotBlank()) sb.append(tr(lang, "device")).append(": ").append(r.device).append('\n')
+    r.times.forEach { sb.append("${modeName(lang, it.mode)} ${it.minutes} ${tr(lang, "min")}: ${money(it.amount, cur)}\n") }
     r.items.forEach { sb.append("${it.name} × ${it.qty}: ${money(it.price * it.qty, cur)}\n") }
     if (r.discount > 0) sb.append(tr(lang, "discount")).append(": -").append(money(r.discount, cur)).append('\n')
     sb.append(tr(lang, "total")).append(": ").append(money(r.total, cur))

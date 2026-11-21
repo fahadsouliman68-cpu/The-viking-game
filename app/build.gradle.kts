@@ -5,19 +5,40 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// التوقيع يُقرأ من متغيرات البيئة (في CI عبر الأسرار)، وإن غابت يبقى البناء غير موقّع.
+val keystorePath: String? = System.getenv("VIKING_KEYSTORE")
+
 android {
     namespace = "com.theviking.lounge"
     compileSdk = 35
+
+    signingConfigs {
+        create("release") {
+            if (keystorePath != null) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("VIKING_KS_PASS")
+                keyAlias = System.getenv("VIKING_KEY_ALIAS")
+                keyPassword = System.getenv("VIKING_KEY_PASS")
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.theviking.lounge"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // رقم البناء يتزايد مع كل تشغيل في CI، ليتمكن الهاتف من تحديث النسخة فوق القديمة
+        val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = buildNumber
+        versionName = "1.0.$buildNumber"
     }
     buildTypes {
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -36,5 +57,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.6")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
+    implementation("androidx.lifecycle:lifecycle-process:2.8.6")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+
+    testImplementation("junit:junit:4.13.2")
 }

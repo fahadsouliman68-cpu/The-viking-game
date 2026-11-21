@@ -16,9 +16,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Unit tests
+        run: gradle testDebugUnitTest --no-daemon
+      - name: Decode release keystore
+        if: ${{ secrets.VIKING_KEYSTORE_B64 != '' }}
+        run: echo "${{ secrets.VIKING_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/release.jks" && echo "VIKING_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Build APKs
+        env:
+          VIKING_KS_PASS: ${{ secrets.VIKING_KS_PASS }}
+          VIKING_KEY_ALIAS: ${{ secrets.VIKING_KEY_ALIAS }}
+          VIKING_KEY_PASS: ${{ secrets.VIKING_KEY_PASS }}
+        run: gradle assembleDebug assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: TheViking-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: TheViking-apks
+          path: app/build/outputs/apk/**/*.apk

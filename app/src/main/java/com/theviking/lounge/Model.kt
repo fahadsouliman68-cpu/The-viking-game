@@ -91,9 +91,10 @@ import kotlinx.serialization.Serializable
     val shiftOpened: Long = System.currentTimeMillis(),
     val lang: String = "ar",
     val lastExport: Long = 0,
+    val undo: UndoInfo? = null,
 )
 
-data class UndoInfo(val recordId: String, val prevDevice: Device?, val until: Long)
+@Serializable data class UndoInfo(val recordId: String, val prevDevice: Device?, val until: Long)
 
 fun uid(): String = java.util.UUID.randomUUID().toString().take(8)
 

@@ -32,6 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,15 +54,13 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
         )
-        Alarms.ensureChannel(this)
+        Alarms.ensureChannels(this)
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         setContent { App(vm) }
     }
 
-    override fun onResume() { super.onResume(); Visible.on = true }
-    override fun onPause() { Visible.on = false; super.onPause() }
 }
 
 @Composable
@@ -110,7 +109,7 @@ fun App(vm: AppViewModel) {
                         3 -> CashScreen(vm)
                         else -> SettingsScreen(vm)
                     }
-                    val u = vm.undo
+                    val u = vm.st.undo
                     if (u != null && vm.now < u.until) {
                         Row(
                             Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth()
@@ -126,6 +125,18 @@ fun App(vm: AppViewModel) {
                             TextButton(onClick = { vm.dismissUndo() }) { Text("✕") }
                         }
                     }
+                }
+            }
+
+            if (vm.loadStatus != LoadStatus.OK) {
+                var dismissed by rememberSaveable(vm.loadStatus) { mutableStateOf(false) }
+                if (!dismissed) {
+                    AlertDialog(
+                        onDismissRequest = { dismissed = true },
+                        title = { Text(t(if (vm.loadStatus == LoadStatus.RESET) "resetTitle" else "recoveredTitle")) },
+                        text = { Text(t(if (vm.loadStatus == LoadStatus.RESET) "resetMsg" else "recoveredMsg")) },
+                        confirmButton = { TextButton(onClick = { dismissed = true }) { Text(t("ok")) } },
+                    )
                 }
             }
 

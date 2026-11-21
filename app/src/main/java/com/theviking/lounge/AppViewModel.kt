@@ -22,13 +22,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var now by mutableLongStateOf(System.currentTimeMillis())
         private set
-    var undo by mutableStateOf<UndoInfo?>(null)
-        private set
+    /** حالة تحميل البيانات عند الفتح: تُستخدم لعرض تنبيه إن استُرجعت نسخة احتياطية. */
+    val loadStatus: LoadStatus get() = store.loadStatus
     var stopRequest by mutableStateOf<String?>(null)
         private set
     val ringing = mutableStateListOf<String>()
 
     init {
+        Alarms.ensureChannels(ctx)
         Pal.cur = paletteOf(st.cfg)
         st.devices.forEach { syncAlarm(it.id) }
         viewModelScope.launch {
@@ -46,6 +47,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Pal.cur = paletteOf(s.cfg)
         io.execute { store.save(s) }
     }
+
+    /** يُسجَّل التراجع داخل الحالة نفسها، فيبقى متاحاً حتى لو أُغلق التطبيق وأُعيد فتحه خلال المهلة. */
+    private fun withUndo(s: AppState, info: UndoInfo?): AppState = s.copy(undo = info)
     private fun upd(f: (AppState) -> AppState) = commit(f(st))
     private fun dev(id: String): Device = st.devices.first { it.id == id }
     private fun updDev(id: String, f: (Device) -> Device) =
@@ -162,26 +166,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Alarms.cancel(ctx, id)
         ringing.remove(id)
         if (ringing.isEmpty()) AlarmPlayer.stop(ctx)
-        undo = UndoInfo(r.id, d, n + 60_000)
+        upd { withUndo(it, UndoInfo(r.id, d, n + UNDO_MS)) }
     }
 
     fun undoLast() {
-        val u = undo ?: return
-        undo = null
-        if (System.currentTimeMillis() > u.until) return
+        val u = st.undo ?: return
+        if (System.currentTimeMillis() > u.until) { upd { withUndo(it, null) }; return }
         val pd = u.prevDevice
-        if (pd != null && dev(pd.id).session != null) return // بدأت جلسة جديدة على الجهاز
+        // بدأت جلسة جديدة على الجهاز منذ الإيقاف: لا نلغي شيئاً فوقها
+        if (pd != null && st.devices.firstOrNull { it.id == pd.id }?.session != null) {
+            upd { withUndo(it, null) }
+            return
+        }
         val r = st.log.firstOrNull { it.id == u.recordId }
         upd { x ->
+            val devices = when {
+                pd == null -> x.devices
+                x.devices.any { it.id == pd.id } -> x.devices.map { if (it.id == pd.id) pd else it }
+                else -> x.devices + pd // الجهاز حُذف بعد الإيقاف: نعيده
+            }
             x.copy(
-                devices = if (pd != null) x.devices.map { if (it.id == pd.id) pd else it } else x.devices,
+                devices = devices,
                 log = x.log.filter { it.id != u.recordId },
                 menu = if (r != null) applyStock(x.menu, r.items, emptyList()) else x.menu,
+                undo = null,
             )
         }
         if (pd != null) syncAlarm(pd.id)
     }
-    fun dismissUndo() { undo = null }
+    fun dismissUndo() = upd { withUndo(it, null) }
 
     // ---------- البيع المباشر ----------
     fun sell(cart: Map<String, Int>, freeAmt: Long, freeNote: String, discount: Long, paid: Boolean, customer: String) {
@@ -192,8 +205,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val n = System.currentTimeMillis()
         val r = Rec(uid(), n, st.shift, "sale", items = lines, discount = discount, paid = paid,
             paidShift = if (paid) st.shift else 0, customer = customer)
-        upd { x -> x.copy(log = x.log + r, menu = applyStock(x.menu, emptyList(), r.items)) }
-        undo = UndoInfo(r.id, null, n + 60_000)
+        upd { x -> withUndo(x.copy(log = x.log + r, menu = applyStock(x.menu, emptyList(), r.items)), UndoInfo(r.id, null, n + UNDO_MS)) }
     }
 
     // ---------- السجل ----------
@@ -271,20 +283,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- النسخ الاحتياطي ----------
     fun needsBackup(): Boolean = st.log.isNotEmpty() && now - st.lastExport > 24 * 3_600_000L
 
-    fun exportJson(uri: Uri) {
-        runCatching { store.writeText(uri, store.encode(st)) }.onSuccess { upd { it.copy(lastExport = System.currentTimeMillis()) } }
-    }
-    fun exportCsv(uri: Uri) {
-        runCatching { store.writeText(uri, store.csv(st)) }
-    }
-    fun importJson(uri: Uri, onResult: (Boolean) -> Unit) {
-        runCatching { store.readJson(uri) }
-            .onSuccess { imported ->
-                store.autoBackup(st)
-                commit(imported)
-                imported.devices.forEach { syncAlarm(it.id) }
-                onResult(true)
-            }
+    fun exportJson(uri: Uri, onResult: (Boolean) -> Unit = {}) {
+        runCatching { store.writeText(uri, store.encode(st)) }
+            .onSuccess { upd { it.copy(lastExport = System.currentTimeMillis()) }; onResult(true) }
             .onFailure { onResult(false) }
+    }
+    fun exportCsv(uri: Uri, onResult: (Boolean) -> Unit = {}) {
+        runCatching { store.writeText(uri, store.csv(st)) }.onSuccess { onResult(true) }.onFailure { onResult(false) }
+    }
+
+    /**
+     * يستورد نسخة بعد التحقق من صحتها. قبل الاستبدال تُحفظ نسخة احتياطية تلقائية من الحالة الحالية،
+     * فلا يضيع شيء إن كان الملف غير مرغوب فيه.
+     */
+    fun importJson(uri: Uri, onResult: (Boolean) -> Unit) {
+        val imported = runCatching { store.readJson(uri) }.getOrNull()
+        if (imported == null) { onResult(false); return }
+        store.autoBackup(st)
+        Alarms.ensureChannels(ctx)
+        st.devices.forEach { Alarms.cancel(ctx, it.id) }
+        ringing.clear()
+        AlarmPlayer.stop(ctx)
+        commit(imported.copy(undo = null))
+        imported.devices.forEach { syncAlarm(it.id) }
+        onResult(true)
+    }
+
+    companion object {
+        const val UNDO_MS = 60_000L
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,13 +60,29 @@ fun SettingsScreen(vm: AppViewModel) {
     }
 
     val exp = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u ->
-        if (u != null) vm.exportJson(u)
+        if (u != null) vm.exportJson(u) { ok -> if (!ok) msg = tr(vm.st.lang, "exportFail") }
     }
     val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { u ->
-        if (u != null) vm.exportCsv(u)
+        if (u != null) vm.exportCsv(u) { ok -> if (!ok) msg = tr(vm.st.lang, "exportFail") }
     }
+    // الاستيراد يطلب تأكيداً أولاً لأنه يستبدل كل البيانات
+    var pendingImport by remember { mutableStateOf<Uri?>(null) }
     val imp = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
-        if (u != null) vm.importJson(u) { ok -> msg = tr(vm.st.lang, if (ok) "importOk" else "importFail") }
+        if (u != null) pendingImport = u
+    }
+    pendingImport?.let { u ->
+        AlertDialog(
+            onDismissRequest = { pendingImport = null },
+            title = { Text(t("confirmImport")) },
+            text = { Text(t("confirmImportMsg")) },
+            confirmButton = {
+                Btn(t("confirm"), {
+                    pendingImport = null
+                    vm.importJson(u) { ok -> msg = tr(vm.st.lang, if (ok) "importOk" else "importFail") }
+                }, color = Bad)
+            },
+            dismissButton = { Btn(t("cancel"), { pendingImport = null }, color = SurfV) },
+        )
     }
 
     LazyColumn(
