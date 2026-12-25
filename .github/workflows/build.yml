@@ -62,8 +62,7 @@ jobs:
           arch: x86_64
           script: |
             adb logcat -c
-            gradle connectedDebugAndroidTest --no-daemon || echo "TESTS_FAILED=1"
-            adb logcat -d > logcat.txt
+            gradle connectedDebugAndroidTest --no-daemon --continue; code=$?; adb logcat -d > logcat.txt; exit $code
       - name: Show crashes
         if: always()
         run: |
