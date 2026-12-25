@@ -184,7 +184,7 @@ fun SettingsScreen(vm: AppViewModel) {
                     TxtField(t("currency"), cur, { cur = it }, Modifier.fillMaxWidth())
                     Btn(t("save"), {
                         vm.setCfg(c.copy(
-                            rate2 = r2.num(), rate4 = r4.num(), roundStep = step.num().coerceAtLeast(1L),
+                            rate2 = r2.num().takeIf { it > 0 } ?: c.rate2, rate4 = r4.num().takeIf { it > 0 } ?: c.rate4, roundStep = step.num().coerceAtLeast(1L),
                             minMinutes = minm.num().toInt(), currency = cur.ifBlank { c.currency },
                         ))
                     }, Modifier.fillMaxWidth(), Ok)
@@ -239,6 +239,9 @@ fun SettingsScreen(vm: AppViewModel) {
                 Btn("＋ " + t("add"), { packDlg = Pack(uid(), "", 2, 60, 0) }, Modifier.fillMaxWidth(), SurfV)
             }
         }
+
+        item { PlansPanel(vm) }
+        item { CloudPanel(vm) }
 
         item {
             Panel {

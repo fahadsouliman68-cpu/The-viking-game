@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "TheViking"
 include(":app")
+include(":customer")

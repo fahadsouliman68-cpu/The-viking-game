@@ -28,5 +28,8 @@ fun stateProblems(s: AppState): String? {
         if (r.items.any { it.qty < 0 || it.price < 0 }) return "log: negative item"
     }
     if (s.expenses.any { it.amount < 0 }) return "expenses: negative amount"
+    if (s.plans.any { it.days <= 0 || it.hours <= 0 || it.price < 0 || it.mode != 2 && it.mode != 4 }) return "plans: invalid"
+    if (s.members.map { it.id }.toSet().size != s.members.size) return "members: duplicate id"
+    if (s.subs.any { it.totalMs < 0 || it.usedMs < 0 }) return "subs: invalid"
     return null
 }

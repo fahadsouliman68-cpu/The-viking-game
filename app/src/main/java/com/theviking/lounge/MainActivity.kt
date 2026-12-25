@@ -86,7 +86,7 @@ fun App(vm: AppViewModel) {
                 }
             }
 
-            val tabs = listOf("🎮" to "tab_dev", "🛒" to "tab_sale", "📒" to "tab_log", "💰" to "tab_cash", "⚙️" to "tab_set")
+            val tabs = listOf("🎮" to "tab_dev", "🛒" to "tab_sale", "📒" to "tab_log", "💰" to "tab_cash", "👥" to "tab_members", "⚙️" to "tab_set")
             Scaffold(
                 containerColor = BG,
                 bottomBar = {
@@ -107,6 +107,7 @@ fun App(vm: AppViewModel) {
                         1 -> SalesScreen(vm)
                         2 -> LogScreen(vm)
                         3 -> CashScreen(vm)
+                        4 -> MembersScreen(vm)
                         else -> SettingsScreen(vm)
                     }
                     val u = vm.st.undo

@@ -1,0 +1,12 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "members": {
+      "$key": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'PUT_OWNER_UID_HERE'"
+      }
+    }
+  }
+}

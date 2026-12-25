@@ -8,3 +8,6 @@
 -keepclasseswithmembers class com.theviking.lounge.** { kotlinx.serialization.KSerializer serializer(...); }
 # الحقول تُقرأ بأسمائها من ملفات النسخ الاحتياطي، فنُبقي أعضاء النماذج المسلسلة فقط (لا كل الكود)
 -keepclassmembers @kotlinx.serialization.Serializable class com.theviking.lounge.** { *; }
+-keep,includedescriptorclasses class com.theviking.shared.**$$serializer { *; }
+-keepclassmembers class com.theviking.shared.** { *** Companion; }
+-keepclasseswithmembers class com.theviking.shared.** { kotlinx.serialization.KSerializer serializer(...); }

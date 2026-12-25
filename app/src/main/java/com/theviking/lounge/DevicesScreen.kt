@@ -81,7 +81,7 @@ fun DeviceCard(vm: AppViewModel, d: Device, onStop: () -> Unit, onAdj: () -> Uni
             val tag = when {
                 s == null -> t("free")
                 paused -> t("paused")
-                else -> t(if (s.segs.last().mode == 2) "p2" else "p4") + (if (s.cd != null) " ⏳" else "")
+                else -> t(if (s.segs.last().mode == 2) "p2" else "p4") + (if (s.memberId != null) " 👤 " + (vm.st.members.firstOrNull { it.id == s.memberId }?.name ?: "") else if (s.cd != null) " ⏳" else "")
             }
             Text(tag, color = if (s == null) Mut else if (paused) Gold else Cy)
         }
@@ -99,6 +99,7 @@ fun FreeControls(vm: AppViewModel, d: Device) {
             Btn("${t(if (m == 2) "p2" else "p4")}\n${vm.m(rateOf(d, c, m))} ${t("hour")}", { vm.start(d.id, m) }, Modifier.weight(1f), Ok)
         }
     }
+    MemberStartButton(vm, d)
     Spacer(Modifier.height(8.dp))
     Column(Modifier.fillMaxWidth().border(1.dp, LineC, RoundedCornerShape(12.dp)).padding(10.dp)) {
         Text("⏳ " + t("byPrice"), color = Gold, fontSize = 13.sp)
@@ -132,7 +133,9 @@ fun RunningControls(vm: AppViewModel, d: Device, s: Session, onStop: () -> Unit,
     val cd = s.cd
     val mode = s.segs.last().mode
     Spacer(Modifier.height(10.dp))
-    if (cd != null) {
+    if (s.memberId != null) {
+        Text("👤 " + t("subscription"), color = Mut)
+    } else if (cd != null) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("⏳ " + t("byPrice"), color = Mut)
             Text(vm.m(cd.price), fontWeight = FontWeight.Bold)

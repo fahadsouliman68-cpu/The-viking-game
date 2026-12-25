@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
     val paused: Boolean = false,
     val cd: Countdown? = null,
     val items: Map<String, Int> = emptyMap(),
+    val memberId: String? = null,
 )
 
 @Serializable data class Device(
@@ -31,6 +32,19 @@ import kotlinx.serialization.Serializable
 )
 
 @Serializable data class Pack(val id: String, val name: String, val mode: Int, val minutes: Int, val price: Long)
+
+/** باقة اشتراك: عدد ساعات صالح لمدة أيام، لنوع لعب محدد. */
+@Serializable data class Plan(val id: String, val name: String, val days: Int, val hours: Int, val price: Long, val mode: Int = 2)
+
+@Serializable data class Member(val id: String, val name: String, val code: String)
+
+@Serializable data class Sub(
+    val id: String, val memberId: String, val planName: String, val mode: Int,
+    val start: Long, val end: Long, val totalMs: Long, val usedMs: Long = 0,
+)
+
+/** رسالة من النادي لمشترك (أو للجميع إن كان memberId فارغاً). */
+@Serializable data class Notice(val id: String, val memberId: String, val text: String, val ts: Long)
 
 @Serializable data class Cfg(
     val rate2: Long = 7000,
@@ -62,6 +76,9 @@ import kotlinx.serialization.Serializable
     val customer: String = "",
     val note: String = "",
     val history: List<String> = emptyList(),
+    val member: String = "",
+    val subUse: Map<String, Long> = emptyMap(),
+    val soldSub: String = "",
 ) {
     val total: Long
         get() = (times.sumOf { it.amount } + items.sumOf { it.price * it.qty } - discount).coerceAtLeast(0L)
@@ -92,6 +109,10 @@ import kotlinx.serialization.Serializable
     val lang: String = "ar",
     val lastExport: Long = 0,
     val undo: UndoInfo? = null,
+    val plans: List<Plan> = emptyList(),
+    val members: List<Member> = emptyList(),
+    val subs: List<Sub> = emptyList(),
+    val notices: List<Notice> = emptyList(),
 )
 
 @Serializable data class UndoInfo(val recordId: String, val prevDevice: Device?, val until: Long)

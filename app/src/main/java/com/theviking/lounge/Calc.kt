@@ -50,10 +50,13 @@ fun itemLines(s: Session, menu: List<MenuItem>, lang: String): List<ItemLine> =
 
 fun buildRecord(d: Device, now: Long, st: AppState, discount: Long, paid: Boolean, customer: String): Rec {
     val s = d.session ?: error("no session")
+    val member = st.members.firstOrNull { it.id == s.memberId }?.name ?: ""
+    val use = splitUsage(st, s, now)
     return Rec(
+        member = member, subUse = use,
         id = uid(), ts = now, shift = st.shift, kind = "session", device = d.name,
-        times = timeLines(s, now, st.cfg), items = itemLines(s, st.menu, st.lang),
-        discount = discount, paid = paid, paidShift = if (paid) st.shift else 0, customer = customer,
+        times = chargeUncovered(timeLines(s, now, st.cfg), s, now, use, st.cfg), items = itemLines(s, st.menu, st.lang),
+        discount = discount, paid = paid, paidShift = if (paid) st.shift else 0, customer = customer.ifBlank { member },
     )
 }
 
@@ -140,6 +143,7 @@ fun receiptText(r: Rec, st: AppState, lang: String): String {
     val cur = st.cfg.currency
     val sb = StringBuilder("THE VIKING\n${fmtDate(r.ts)} ${fmtTime(r.ts)}\n")
     if (r.device.isNotBlank()) sb.append(tr(lang, "device")).append(": ").append(r.device).append('\n')
+    if (r.member.isNotBlank()) sb.append(tr(lang, "member")).append(": ").append(r.member).append('\n')
     r.times.forEach { sb.append("${modeName(lang, it.mode)} ${it.minutes} ${tr(lang, "min")}: ${money(it.amount, cur)}\n") }
     r.items.forEach { sb.append("${it.name} × ${it.qty}: ${money(it.price * it.qty, cur)}\n") }
     if (r.discount > 0) sb.append(tr(lang, "discount")).append(": -").append(money(r.discount, cur)).append('\n')

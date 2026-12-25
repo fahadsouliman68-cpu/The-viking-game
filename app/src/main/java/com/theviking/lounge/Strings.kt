@@ -8,7 +8,7 @@ val LocalLang = compositionLocalOf { "ar" }
 @Composable fun t(k: String): String = tr(LocalLang.current, k)
 
 fun tr(lang: String, k: String): String =
-    (if (lang == "en") EN else AR)[k] ?: (if (lang == "en") EN_X else AR_X)[k] ?: k
+    (if (lang == "en") EN else AR)[k] ?: (if (lang == "en") EN_X else AR_X)[k] ?: (if (lang == "en") EN_M else AR_M)[k] ?: k
 
 private val AR = mapOf(
     "sub" to "صالة بلايستيشن", "tab_dev" to "الأجهزة", "tab_sale" to "بيع مباشر", "tab_log" to "السجل",

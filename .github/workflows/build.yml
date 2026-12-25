@@ -32,7 +32,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: TheViking-apks
-          path: app/build/outputs/apk/**/*.apk
+          path: |
+            app/build/outputs/apk/**/*.apk
+            customer/build/outputs/apk/debug/*.apk
 
   # يعمل يدوياً فقط: يشغّل التطبيق على محاكي حقيقي ويعرض أي انهيار من سجل النظام
   emulator:

@@ -27,6 +27,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var stopRequest by mutableStateOf<String?>(null)
         private set
     val ringing = mutableStateListOf<String>()
+    var cloudStatus by mutableStateOf("")
+        private set
+    private val cloud = CloudSync(ctx) { s -> viewModelScope.launch { cloudStatus = s } }
+    val cloudUrl: String get() = cloud.url
+    val cloudApiKey: String get() = cloud.apiKey
+    val cloudEmail: String get() = cloud.email
+    val cloudConnected: Boolean get() { cloudStatus; return cloud.connected }
 
     init {
         Alarms.ensureChannels(ctx)
@@ -34,8 +41,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (store.loadStatus != LoadStatus.OK) io.execute { store.save(st) }
         Pal.cur = paletteOf(st.cfg)
         st.devices.forEach { syncAlarm(it.id) }
+        cloud.sync(st)
         viewModelScope.launch {
+            var ticks = 0
             while (true) {
+                if (++ticks % 60 == 0) cloud.sync(st) // إعادة المحاولة بعد انقطاع الإنترنت
                 now = System.currentTimeMillis()
                 checkAlarms()
                 delay(1000)
@@ -48,6 +58,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         st = s
         Pal.cur = paletteOf(s.cfg)
         io.execute { store.save(s) }
+        cloud.sync(s)
     }
 
     /** يُسجَّل التراجع داخل الحالة نفسها، فيبقى متاحاً حتى لو أُغلق التطبيق وأُعيد فتحه خلال المهلة. */
@@ -106,6 +117,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun startPrice(id: String, mode: Int, price: Long) = startWith(id, mode) { rate -> Countdown(price, allotByPrice(price, rate)) }
     fun startPack(id: String, p: Pack) = startWith(id, p.mode) { Countdown(p.price, p.minutes * 60000L) }
 
+    fun startMember(id: String, memberId: String, mode: Int) {
+        val d = dev(id)
+        val n = System.currentTimeMillis()
+        val left = remainingMs(st, memberId, mode, n)
+        if (d.session != null || left <= 0 || isPlaying(st, memberId)) return
+        val seg = Seg(mode, rateOf(d, st.cfg, mode), n)
+        updDev(id) { it.copy(session = Session(listOf(seg), cd = Countdown(0, left), memberId = memberId)) }
+        syncAlarm(id)
+    }
+
     fun switchMode(id: String, mode: Int) {
         val d = dev(id)
         val s = d.session ?: return
@@ -163,6 +184,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 devices = x.devices.map { if (it.id == id) it.copy(session = null) else it },
                 log = x.log + r,
                 menu = applyStock(x.menu, emptyList(), r.items),
+                subs = addUsage(x.subs, r.subUse, 1),
             )
         }
         Alarms.cancel(ctx, id)
@@ -180,6 +202,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             upd { withUndo(it, null) }
             return
         }
+        // المشترك بدأ جلسة على جهاز آخر: لا نعيد جلسته القديمة حتى لا يلعب مرتين من الرصيد نفسه
+        val pm = pd?.session?.memberId
+        if (pm != null && isPlaying(st, pm)) {
+            upd { withUndo(it, null) }
+            return
+        }
         val r = st.log.firstOrNull { it.id == u.recordId }
         upd { x ->
             val devices = when {
@@ -192,6 +220,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 log = x.log.filter { it.id != u.recordId },
                 menu = if (r != null) applyStock(x.menu, r.items, emptyList()) else x.menu,
                 undo = null,
+                subs = if (r != null) revertSubs(x, r) else x.subs,
             )
         }
         if (pd != null) syncAlarm(pd.id)
@@ -210,6 +239,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         upd { x -> withUndo(x.copy(log = x.log + r, menu = applyStock(x.menu, emptyList(), r.items)), UndoInfo(r.id, null, n + UNDO_MS)) }
     }
 
+    // ---------- الاشتراكات ----------
+    fun savePlan(p: Plan) = upd { x ->
+        x.copy(plans = if (x.plans.any { it.id == p.id }) x.plans.map { if (it.id == p.id) p else it } else x.plans + p)
+    }
+    fun deletePlan(id: String) = upd { x -> x.copy(plans = x.plans.filter { it.id != id }) }
+
+    fun addMember(name: String) {
+        val n = name.trim()
+        if (n.isEmpty()) return
+        upd { x -> x.copy(members = x.members + Member(uid(), n, newCode())) }
+    }
+    fun deleteMember(id: String) {
+        if (isPlaying(st, id)) return
+        upd { x ->
+            x.copy(members = x.members.filter { it.id != id }, subs = x.subs.filter { it.memberId != id },
+                notices = x.notices.filter { it.memberId != id })
+        }
+    }
+
+    fun sellSub(memberId: String, p: Plan, discount: Long, paid: Boolean, customer: String) {
+        val n = System.currentTimeMillis()
+        val sub = Sub(uid(), memberId, p.name, p.mode, n, n + p.days * DAY_MS, p.hours * 3_600_000L)
+        val name = st.members.firstOrNull { it.id == memberId }?.name ?: return
+        val line = ItemLine("sub", "${tr(st.lang, "subscription")} ${p.name}", 1, p.price)
+        val r = Rec(uid(), n, st.shift, "sale", items = listOf(line), discount = discount, paid = paid,
+            paidShift = if (paid) st.shift else 0, customer = customer, member = name, soldSub = sub.id)
+        upd { x -> withUndo(x.copy(log = x.log + r, subs = x.subs + sub), UndoInfo(r.id, null, n + UNDO_MS)) }
+    }
+
+    fun sendNotice(memberId: String, text: String) {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        upd { x -> x.copy(notices = (x.notices + Notice(uid(), memberId, t, System.currentTimeMillis())).takeLast(100)) }
+    }
+
+    fun cloudConnect(url: String, apiKey: String, email: String, password: String) =
+        cloud.connect(url, apiKey, email, password) { viewModelScope.launch { cloud.sync(st) } }
+    fun cloudDisconnect() = cloud.disconnect()
+
     // ---------- السجل ----------
     fun saveRecord(new: Rec) {
         val old = st.log.firstOrNull { it.id == new.id } ?: return
@@ -223,7 +291,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteRecord(id: String) {
         val old = st.log.firstOrNull { it.id == id } ?: return
-        upd { x -> x.copy(log = x.log.filter { it.id != id }, menu = applyStock(x.menu, old.items, emptyList())) }
+        upd { x ->
+            x.copy(log = x.log.filter { it.id != id }, menu = applyStock(x.menu, old.items, emptyList()), subs = revertSubs(x, old))
+        }
     }
 
     fun settleDebt(id: String) {
