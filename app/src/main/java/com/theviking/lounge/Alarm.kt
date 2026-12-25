@@ -63,11 +63,17 @@ object Alarms {
 
     /**
      * يجدول المنبّه عبر setAlarmClock: أدقّ نوع في AlarmManager لمنبّهات المستخدم،
-     * يعمل حتى في وضع Doze، ولا يحتاج صلاحية SCHEDULE_EXACT_ALARM، ويسمح للخدمة الأمامية بالبدء من الخلفية.
+     * يعمل حتى في وضع Doze، ويحتاج إذن المنبّه الدقيق (انظر AndroidManifest)، ويسمح للخدمة الأمامية بالبدء من الخلفية.
      */
     fun schedule(ctx: Context, id: String, name: String, at: Long) {
         val am = ctx.getSystemService(AlarmManager::class.java)
-        am.setAlarmClock(AlarmManager.AlarmClockInfo(at, openApp(ctx)), firePi(ctx, id, name))
+        try {
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(at, openApp(ctx)), firePi(ctx, id, name))
+        } catch (e: SecurityException) {
+            // سُحب الإذن: منبّه أقل دقة أفضل من انهيار التطبيق
+            Log.e("VikingAlarm", "exact alarm not allowed", e)
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, firePi(ctx, id, name))
+        }
     }
 
     fun cancel(ctx: Context, id: String) {

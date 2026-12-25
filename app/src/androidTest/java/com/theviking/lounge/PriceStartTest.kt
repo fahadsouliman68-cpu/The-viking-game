@@ -17,6 +17,12 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PriceStartTest {
     @get:Rule(order = 0) val perm: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
+    // كل اختبار يبدأ من أجهزة فارغة، قبل فتح التطبيق
+    @get:Rule(order = 0) val clean = object : org.junit.rules.ExternalResource() {
+        override fun before() {
+            java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "state.json").delete()
+        }
+    }
     @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
 
     private fun startByPrice() {
